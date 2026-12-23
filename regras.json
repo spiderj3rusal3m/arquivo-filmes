@@ -1,0 +1,6 @@
+{
+  "rules": {
+    ".read": "auth != null && (auth.uid === 'UID_1' || auth.uid === 'UID_2')",
+    ".write": "auth != null && (auth.uid === 'UID_1' || auth.uid === 'UID_2')"
+  }
+}
