@@ -7,7 +7,7 @@ Este repositório tem só o código. O catálogo e as notas estão numa base de 
 - `index.html`, `style.css`, `app.js`: as páginas.
 - `entrada.js`: entrada por palavra-passe, ligação à Firebase e cópia local dos dados.
 - `config.js`: ligação ao projeto Firebase. Estes valores não são secretos.
-- `regras.json`: modelo das regras da Realtime Database. Trocar `UID_1` e `UID_2` pelos identificadores das duas contas.
+- `regras.json`: modelo das regras da Realtime Database. Trocar `UID_1` e `UID_2` pelos identificadores das duas contas. A conta `robo@` só chega ao catálogo e aos registos do Letterboxd.
 - `sw.js`, `manifest.webmanifest`, `icones/`: instalação e uso sem internet.
 - `vendor/firebase.js`: SDK da Firebase 13.5.1, só com as funções usadas (feito com esbuild).
 

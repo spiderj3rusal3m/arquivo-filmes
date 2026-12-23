@@ -47,6 +47,21 @@ const catalogo = async () => {
   await guardar('catalogo', {v, dados});
   return JSON.parse(dados);
 };
+/* registos novos do Letterboxd: juntam a nota ao filme, ou acrescentam o filme se ainda não estiver no catálogo */
+const diario = async () => {
+  try { const v = (await Promise.race([F.get(at('diario')), semResposta(4000)])).val() || {}; guardar('diario', v); return v; }
+  catch { return await ler('diario') || {}; }
+};
+const juntar = (filmes, dia) => {
+  const por = new Map(filmes.filter(f => f.tm).map(f => [f.tm, f]));
+  for (const x of Object.values(dia)) {
+    let f = por.get(x.tm);
+    if (!f) { if (!x.f) continue; f = JSON.parse(x.f); filmes.push(f); por.set(x.tm, f); }
+    const quem = Object.keys(f.ra || {})[0] || x.quem, a = f.ra?.[quem] || {};
+    if (!a.d || !x.d || x.at > a.d) f.ra = {...f.ra, [quem]: {...a, ...(x.l ? {l: x.l} : {}), ...(x.h ? {h: 1} : {}), d: x.d || a.d}};
+  }
+  return filmes;
+};
 const enviar = async f => {
   let l; try { l = JSON.parse(await f.text()); } catch { l = null; }
   if (!Array.isArray(l) || !l.length || !l.every(x => x.k && x.t && Array.isArray(x.d))) return aviso('Este ficheiro não é o catálogo. Escolha o ficheiro catalogo.json.');
@@ -89,7 +104,8 @@ F.onAuthStateChanged(auth, async u => {
   $('#quem').textContent = u.email; document.body.classList.remove('fora');
   main.innerHTML = '<div class="wrap"><p class="mut" id="load" style="padding-top:40px">A carregar os filmes…</p></div>';
   try {
-    const filmes = await catalogo(); if (!filmes) return vVazio();
+    const [c, dia] = await Promise.all([catalogo(), diario()]); if (!c) return vVazio();
+    const filmes = juntar(c, dia);
     window.arquivo = {eu: u.uid, filmes, db: {doc, collection}, ligado: fn => F.onValue(at('.info/connected'), s => fn(s.val()))};
     const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s);
   } catch (e) { vErro(e); }

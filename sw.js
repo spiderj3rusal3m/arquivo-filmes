@@ -1,5 +1,5 @@
 // Permite abrir o site sem internet. As páginas vêm da rede quando há rede; as imagens ficam guardadas depois de vistas.
-const SITE = 'site-1', IMG = 'imagens-1', MAX = 600;
+const SITE = 'site-2', IMG = 'imagens-1', MAX = 600;
 const BASE = ['./', 'style.css', 'entrada.js', 'config.js', 'app.js', 'map.json', 'vendor/firebase.js', 'manifest.webmanifest', 'icones/180.png', 'icones/192.png', 'icones/512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SITE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k !== SITE && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim())));

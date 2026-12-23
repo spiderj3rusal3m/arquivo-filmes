@@ -1,6 +1,14 @@
 {
   "rules": {
     ".read": "auth != null && (auth.uid === 'UID_1' || auth.uid === 'UID_2')",
-    ".write": "auth != null && (auth.uid === 'UID_1' || auth.uid === 'UID_2')"
+    ".write": "auth != null && (auth.uid === 'UID_1' || auth.uid === 'UID_2')",
+    "catalogo": {
+      ".read": "auth != null && auth.token.email === 'robo@arquivo-filmes.invalid'",
+      ".write": "auth != null && auth.token.email === 'robo@arquivo-filmes.invalid'"
+    },
+    "diario": {
+      ".read": "auth != null && auth.token.email === 'robo@arquivo-filmes.invalid'",
+      ".write": "auth != null && auth.token.email === 'robo@arquivo-filmes.invalid'"
+    }
   }
 }
