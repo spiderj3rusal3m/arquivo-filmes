@@ -49,7 +49,17 @@ const poster = f => {
 // Sem fotografia, o cartaz inteiro ao centro; sem nenhum dos dois, só o título
 const still = f => `<span class="sl ${f.st ? '' : f.po ? 'pc' : ''}"><span class="pt">${esc(f.t)}</span>${f.st ? pic(f.st, 'w780') : pic(f.po, 'w342')}</span>`;
 const inArch = f => outside() && !f.x && !['arquivo', 'hoje', 'retrato'].includes(view()) ? '<em class="inar">No arquivo</em>' : '';
-const marks = k => { const m = mark(k); return (m.w ? '<span>Quero ver</span>' : '') + (m.f ? '<span aria-label="Favorito">♥</span>' : '') + (m.s ? '<span class="v">Visto</span>' : ''); };
+// Símbolos: um só traço, na cor do texto. As etiquetas de fecho são explícitas para refresh() poder comparar o HTML
+const IC = {
+  w: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="2.8"></circle>',
+  s: '<path d="M4 12.8l5.2 5.2L20 6.5"></path>',
+  f: '<path class="ch" d="M12 20S3 14.6 3 8.8A4.7 4.7 0 0 1 12 6.9 4.7 4.7 0 0 1 21 8.8C21 14.6 12 20 12 20z"></path>',
+  n: '<path d="M4 20l1-4.6L16.4 4 20 7.6 8.6 19 4 20zM13.8 6.6l3.6 3.6"></path>',
+  e: '<path class="ch" d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z"></path>',
+  still: '<path d="M2 6h20v12H2z"></path>', wall: '<path d="M6 2h12v20H6z"></path>', list: '<path d="M3 6h18M3 12h18M3 18h18"></path>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const marks = k => { const m = mark(k), o = (on, n, t) => on ? `<span role="img" aria-label="${t}" title="${t}">${ic(n)}</span>` : ''; return o(m.w, 'w', 'Quero ver') + o(m.s, 's', 'Visto') + o(m.f, 'f', 'Favorito') + o(notes.some(n => n.k === k), 'n', 'Com notas') + o(best(by[k]) >= 4.5, 'e', '4,5 em 5 ou mais'); };
 const mk = f => `<span class="mk" data-mk="${esc(f.k)}">${marks(f.k)}</span>`;
 const card = (f, extra = '') => `<a class="card" href="#f-${esc(f.k)}">${poster(f)}${mk(f)}<span class="cap"><b>${esc(f.t)}</b>${esc(f.d.join(', '))}, ${f.ys || f.y || 's.d.'}${extra}${inArch(f)}</span></a>`;
 const scard = (f, extra = '') => `<a class="card" href="#f-${esc(f.k)}">${still(f)}${mk(f)}<span class="cap"><b>${esc(f.t)}</b>, ${esc(f.d.join(', '))}. ${[f.ys || f.y, (f.c || [])[0], mins(f.m)].filter(Boolean).map(esc).join('. ')}${extra}${inArch(f)}</span></a>`;
@@ -96,7 +106,7 @@ const drawRes = keep => {
   const act = Object.entries(S.f).filter(([k, v]) => v), l = result.slice(0, shown);
   if (act.length && $('#hero')) $('#hero').hidden = true;
   $('#res').innerHTML = `<div class="row bar"><div class="row"><strong aria-live="polite">${films_(result.length)}</strong>${act.map(([k, v]) => `<button class="chip" data-a="unf" data-v="${k}" aria-label="Retirar ${esc(label(k, v))}">${esc(label(k, v))}</button>`).join('')}${act.length > 1 ? '<button class="link sm" data-a="clear">Limpar tudo</button>' : ''}</div>
-  <div class="row"><select id="sort" aria-label="Ordenar">${[['rand', 'Baralhados'], ['t', 'Título'], ['d', 'Realizador'], ['yd', 'Mais recentes'], ['y', 'Mais antigos'], ['m', 'Mais curtos'], ...(raters.length ? [['av', 'Melhor avaliados']] : [])].map(([k, n]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="views" role="group" aria-label="Vista">${Object.entries(VW).map(([k, v]) => `<button data-a="view" data-v="${k}" aria-pressed="${S.view === k}">${v[0]}</button>`).join('')}</span></div></div>
+  <div class="row"><select id="sort" aria-label="Ordenar">${[['rand', 'Baralhados'], ['t', 'Título'], ['d', 'Realizador'], ['yd', 'Mais recentes'], ['y', 'Mais antigos'], ['m', 'Mais curtos'], ...(raters.length ? [['av', 'Melhor avaliados']] : [])].map(([k, n]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="views" role="group" aria-label="Vista">${Object.entries(VW).map(([k, v]) => `<button data-a="view" data-v="${k}" aria-pressed="${S.view === k}" aria-label="${v[0]}" title="${v[0]}">${ic(k)}</button>`).join('')}</span></div></div>
   ${act.length && result.length ? `<div class="row" style="margin-bottom:16px"><button data-a="addall">Juntar a uma lista</button><button data-a="tagall">Pôr uma tag</button><button data-a="csv">Copiar tabela</button></div>` : ''}
   ${!result.length ? '<p class="lead">Nenhum filme corresponde a tudo isto. Experimente retirar um dos filtros.</p>' : `<div class="${VW[S.view][2]}" id="items">${l.map(f => VW[S.view][1](f)).join('')}</div>${S.view === 'list' ? '<div class="pv" id="pv"></div>' : ''}`}<div class="more"></div>`;
   io?.disconnect();
@@ -132,7 +142,7 @@ const n1 = n => String(n).replace('.', ',');
 const vRa = f => Object.entries(f.ra || {}).map(([p, v]) => { const l = [v.i && `${n1(v.i)} em 10 no IMDb`, v.l && `${n1(v.l)} em 5 no Letterboxd`, v.h && 'gostou no Letterboxd'].filter(Boolean); return `<p class="ra">${l.join(', ') || 'Visto, sem nota, no Letterboxd'}${v.d ? `, ${date(v.d + 'T12:00')}` : ''}</p>`; }).join('');
 const vActs = f => {
   const m = mark(f.k);
-  return `<div class="row"><button data-a="mk" data-v="w" aria-pressed="${!!m.w}" class="${m.w ? 'on' : ''}"${off()}>Quero ver</button><button data-a="mk" data-v="s" aria-pressed="${!!m.s}" class="${m.s ? 'on' : ''}"${off()}>Já vi</button><button data-a="mk" data-v="f" aria-pressed="${!!m.f}" class="${m.f ? 'on' : ''}"${off()}>♥ Favorito</button><button data-a="tolist"${off()}>Juntar a uma lista</button>${canWrite ? starsFor(f.k, m.r || 0) : ''}</div>
+  return `<div class="row"><button data-a="mk" data-v="w" aria-pressed="${!!m.w}" class="${m.w ? 'on' : ''}"${off()}>${ic('w')}Quero ver</button><button data-a="mk" data-v="s" aria-pressed="${!!m.s}" class="${m.s ? 'on' : ''}"${off()}>${ic('s')}Já vi</button><button data-a="mk" data-v="f" aria-pressed="${!!m.f}" class="${m.f ? 'on' : ''}"${off()}>${ic('f')}Favorito</button><button data-a="tolist"${off()}>Juntar a uma lista</button>${canWrite ? starsFor(f.k, m.r || 0) : ''}</div>
   ${m.s ? `<label class="row sm" style="margin-top:8px">Visto em <input type="date" id="seen" value="${esc(m.s === 1 ? '' : m.s)}" style="width:auto"></label>` : ''}`;
 };
 // Um grupo por festival e ano: «Oscars 1967» e, ao lado, o que ganhou
@@ -279,6 +289,7 @@ const askDel = (t, a, v) => { dlg.innerHTML = `<h2 id="dlgt">${esc(t)}</h2><p st
 const go = (k, v) => { S.f = {...F0, ...(view() === 'arquivo' && outside() ? {arq: '1'} : {}), [k]: v}; navTop = true; if (view() === 'filmes') { render(); scrollTo(0, 0); } else location.hash = 'filmes'; };
 const qb = () => $$('.quick button').forEach(x => { const on = x.dataset.v === S.f[x.dataset.a]; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on); });
 const A = {
+  home() { S.f = {...F0}; S.hero = true; pos = {}; navTop = true; if (view() === 'filmes') { render(); scrollTo(0, 0); navTop = false; } else location.hash = 'filmes'; },
   open(b) { S.open = !S.open; $('#panel').hidden = !S.open; b.setAttribute('aria-expanded', S.open); },
   g(b) { S.f.g = S.f.g === b.dataset.v ? '' : b.dataset.v; qb(); drawRes(); },
   arq(b) { S.f.arq = S.f.arq === b.dataset.v ? '' : b.dataset.v; qb(); const e = $('#f-arq'); if (e) e.value = S.f.arq; drawRes(); },
