@@ -111,4 +111,12 @@ F.onAuthStateChanged(auth, async u => {
   } catch (e) { vErro(e); }
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Versão nova do site: recarrega sozinha, a não ser que alguém esteja a escrever
+if ('serviceWorker' in navigator) {
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const vazia = () => ![...document.querySelectorAll('textarea,#pw')].some(e => e.value !== e.defaultValue) && !document.querySelector('dialog[open]');
+    if (vazia()) return location.reload();
+    const t = setInterval(() => { if (vazia()) { clearInterval(t); location.reload(); } }, 3000);
+  }, {once: true});
+  navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+}
