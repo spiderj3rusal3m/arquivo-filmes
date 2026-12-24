@@ -79,7 +79,7 @@ const sair = async () => { await limpar(); await F.signOut(auth); location.reloa
 $('#sair').addEventListener('click', sair);
 const ERRO = {'auth/network-request-failed': 'Sem ligação à internet.', 'auth/too-many-requests': 'Demasiadas tentativas. Espere uns minutos e tente de novo.', 'auth/user-disabled': 'Esta conta está desativada.'};
 const vEntrar = () => {
-  main.innerHTML = `<div class="wrap entrar"><h1>Arquivo de filmes</h1><form class="form" id="fe"><label class="f">Email<input id="em" type="email" autocomplete="username" required></label><label class="f">Palavra-passe<input id="pw" type="password" autocomplete="current-password" required></label><p id="er" role="alert" class="erro" hidden></p><div class="row"><button class="go">Entrar</button><button type="button" class="link" id="esq">Esqueci-me da palavra-passe</button></div></form></div>`;
+  main.innerHTML = `<div class="wrap entrar"><h1>Filminhos</h1><form class="form" id="fe"><label class="f">Email<input id="em" type="email" autocomplete="username" required></label><label class="f">Palavra-passe<input id="pw" type="password" autocomplete="current-password" required></label><p id="er" role="alert" class="erro" hidden></p><div class="row"><button class="go">Entrar</button><button type="button" class="link" id="esq">Esqueci-me da palavra-passe</button></div></form></div>`;
   const er = t => { $('#er').hidden = !t; $('#er').textContent = t; };
   $('#fe').addEventListener('submit', async e => {
     e.preventDefault(); er(''); const b = $('#fe .go'); b.disabled = true;

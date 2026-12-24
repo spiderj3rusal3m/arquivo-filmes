@@ -1,4 +1,4 @@
-# Arquivo de filmes
+# Filminhos
 
 Site pessoal para consultar um arquivo de filmes, com pesquisa, listas, tags e notas. Pode ser instalado no telemóvel.
 
