@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const main = $('#main'), dlg = $('#dlg');
-const F0 = {q: '', g: '', sg: '', c: '', dec: '', dur: '', who: '', st: '', p: '', kw: '', aw: '', tipo: '', tag: '', arq: '', av: ''};
+const F0 = {q: '', g: '', sg: '', c: '', dec: '', dur: '', who: '', st: '', p: '', kw: '', aw: '', tipo: '', tag: '', arq: '', av: '', qv: ''};
 const DUR = {curta: ['Curtas (até 39 min)', 0, 39], d60: ['Até 1 hora', 0, 60], d90: ['Até 1h30', 0, 90], d120: ['Até 2 horas', 0, 120], longo: ['Mais de 2 horas', 121, 9999]};
 // Marcas: as minhas sem prefixo, as da outra pessoa com «o:», e as que dependem dos dois
 const ST = {quero: 'Quero ver', porver: 'Por ver', visto: 'Vistos', fav: 'Favoritos', notas: 'Com notas'};
@@ -11,7 +11,7 @@ const ST2 = {dq: 'Os dois queremos ver', dv: 'Os dois vimos', dn: 'Nenhum viu', 
 const ARQ = {1: 'No arquivo', 0: 'Fora do arquivo'}, AV = {1: 'Com avaliação', 4.5: '4,5 em 5 ou mais', 4: '4 em 5 ou mais', 3: '3 em 5 ou mais'};
 const LK = {lista: 'Lista', ciclo: 'Ciclo ou programa'};
 // Estado da página
-let S = {f: {...F0}, sort: 'rand', view: 'still', hero: true, open: false, seed: Math.random() * 1e9 | 0, h: {dur: '', g: '', dec: '', c: '', who: '', st: 'dn'}, pick: [], drafts: {}};
+let S = {f: {...F0}, cs: 'dif', sort: 'rand', view: 'still', hero: true, open: false, seed: Math.random() * 1e9 | 0, h: {dur: '', g: '', dec: '', c: '', who: '', st: 'dn'}, pick: [], drafts: {}};
 let films = [], arch = [], raters = [], by = {}, themesBy = {}, map = null;
 let db = null, me = null, docs = {}, pessoas = [], PS = [], notes = [], lists = [], tags = [], ready = false, canWrite = false;
 let shown = 60, result = [], io = null, dirty = false;
@@ -106,15 +106,18 @@ const okSt = (k, s) => {
   return okP(PS[0], k, s);
 };
 const stLabel = s => ST2[s] || (s.startsWith('o:') ? `${PS[1]?.nome}: ${ST[s.slice(2)].toLowerCase()}` : ST[s]);
-const stOpts = v => { const g = (n, l) => `<optgroup label="${esc(n)}">${l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`; return '<option value="">Todos</option>' + (PS[1] ? g('Os dois', Object.entries(ST2)) : '') + g(PS[0].nome, Object.entries(ST)) + (PS[1] ? g(PS[1].nome, Object.entries(ST).map(([k, t]) => ['o:' + k, t])) : ''); };
+const porNome = () => [...PS].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+const qvOpts = () => [...porNome().map(p => [p === PS[0] ? 'eu' : 'o', p.nome]), ['dois', 'Ambos']];
+const okQv = (k, v) => !v || (v === 'dois' ? PS.length > 1 && PS.every(p => markOf(p, k).w) : !!(PS[v === 'eu' ? 0 : 1] && markOf(PS[v === 'eu' ? 0 : 1], k).w));
+const stOpts = v => { const semQuero = Object.entries(ST).filter(([k]) => k !== 'quero'), g = (n, l) => `<optgroup label="${esc(n)}">${l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`; return '<option value="">Todos</option>' + (PS[1] ? g('Os dois', [['dv', ST2.dv], ['dn', ST2.dn]]) : '') + g(PS[0].nome, semQuero) + (PS[1] ? g(PS[1].nome, semQuero.map(([k, t]) => ['o:' + k, t])) : ''); };
 const okWho = (f, w) => !w || (w === 'f' ? f.w : !f.w);
 const run = () => {
   const x = S.f, ws = norm(x.q).split(/\s+/).filter(Boolean);
-  result = films.filter(f => (!x.g || f.g === x.g) && (!x.sg || f.sg?.includes(x.sg)) && (!x.c || f.c?.includes(x.c)) && (!x.dec || dec(f) == x.dec) && okDur(f, x.dur) && okWho(f, x.who) && okSt(f.k, x.st)
+  result = films.filter(f => (!x.g || f.g === x.g) && (!x.sg || f.sg?.includes(x.sg)) && (!x.c || f.c?.includes(x.c)) && (!x.dec || dec(f) == x.dec) && okDur(f, x.dur) && okWho(f, x.who) && okSt(f.k, x.st) && okQv(f.k, x.qv)
     && (!x.p || persons(f).includes(x.p)) && (!x.kw || f.kw?.includes(x.kw) || themes(f.k).includes(x.kw)) && (!x.tag || themes(f.k).includes(x.tag)) && (!x.arq || (x.arq === '1') === !f.x) && (!x.av || (x.av === '1' ? best(f) : best(f) >= +x.av)) && (!x.aw || f.a) && (!x.tipo || (x.tipo === 'serie') === !!f.se)
     && ws.every(w => f._.includes(w) || norm(themes(f.k).join(' ')).includes(w)));
   const q = norm(x.q).trim(), T = (a, b) => a.t.localeCompare(b.t, 'pt');
-  const by_ = {rand: (a, b) => a.r - b.r, t: T, y: (a, b) => (a.y || 0) - (b.y || 0) || T(a, b), yd: (a, b) => (b.y || 0) - (a.y || 0) || T(a, b), m: (a, b) => (a.m || 9999) - (b.m || 9999), av: (a, b) => best(b) - best(a) || T(a, b), dif: (a, b) => dif(b) - dif(a) || T(a, b), d: (a, b) => a.dl.localeCompare(b.dl, 'pt') || (a.y || 0) - (b.y || 0)};
+  const by_ = {rand: (a, b) => a.r - b.r, t: T, y: (a, b) => (a.y || 0) - (b.y || 0) || T(a, b), yd: (a, b) => (b.y || 0) - (a.y || 0) || T(a, b), m: (a, b) => (a.m || 9999) - (b.m || 9999), av: (a, b) => best(b) - best(a) || T(a, b), d: (a, b) => a.dl.localeCompare(b.dl, 'pt') || (a.y || 0) - (b.y || 0)};
   // Com pesquisa e sem ordem escolhida, primeiro quem coincide no título ou no realizador
   const rel = f => f.nt.includes(q) && f.nt.split('|').some(t => t === q) ? 0 : f.nt.split('|').some(t => t.startsWith(q)) ? 1 : f.nt.includes(q) ? 2 : f.nd.includes(q) ? 3 : 4;
   result.sort(q && S.sort === 'rand' ? (a, b) => rel(a) - rel(b) || T(a, b) : by_[S.sort]);
@@ -126,13 +129,11 @@ const vFilmes = () => {
   const hs = films.filter(f => f.he && f.st), h = hs[S.seed % (hs.length || 1)];
   main.innerHTML = `<div class="wrap"><h1 hidden>Filmes</h1>${h ? `<a class="hero" id="hero" href="#f-${esc(h.k)}"${S.hero && !Object.values(x).some(Boolean) ? '' : ' hidden'}><img src="${TM(h.st, 'w1280')}" crossorigin="anonymous" alt=""><span><b>${esc(h.t)}</b>, um filme de <b>${esc(h.d.join(', '))}</b>. ${[h.y, (h.c || []).join(', '), h.m && h.m + ' min'].filter(Boolean).map(esc).join('. ')}.</span></a>` : ''}
   <form class="find" id="find" role="search"><input id="q" type="search" value="${esc(x.q)}" placeholder="Título, realizador, ator, tag…" aria-label="Pesquisar" autocomplete="off"><button type="button" data-a="open" id="bf" aria-expanded="${S.open}">Filtros</button></form>
-  <div class="row quick">${Object.keys(GI).map(g => `<button data-a="g" data-v="${g}" aria-pressed="${x.g === g}" class="${x.g === g ? 'on' : ''}">${g}</button>`).join('')}${outside() ? `<span class="grow"></span>${Object.entries(ARQ).reverse().map(([k, l]) => `<button data-a="arq" data-v="${k}" aria-pressed="${x.arq === k}" class="${x.arq === k ? 'on' : ''}">${l}</button>`).join('')}` : ''}</div>
-  ${PS[1] ? `<div class="row quick">${[['dq', ST2.dq], ['da', 'Comparar pontuações']].map(([k, l]) => `<button data-a="st" data-v="${k}" aria-pressed="${x.st === k}" class="${x.st === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
-  <div class="panel" id="panel"${S.open ? '' : ' hidden'}>${sel('f-c', 'País', FX.c, 'Todos')}${sel('f-dec', 'Década', FX.dec, 'Todas')}${sel('f-sg', 'Subgénero', FX.sg, 'Todos')}${sel('f-dur', 'Duração', Object.entries(DUR).map(([k, v]) => [k, v[0]]), 'Qualquer')}${sel('f-who', 'Realização', [['f', 'Com mulheres a realizar'], ['m', 'Sem mulheres a realizar']], 'Todas')}${sel('f-aw', 'Prémios', [['1', 'Só premiados']], 'Todos')}<label class="f">Marcas<select id="f-st" data-f="st">${stOpts(x.st)}</select></label>${sel('f-tag', 'Tag', allTags().map(([t, n]) => [t, `${t} (${n})`]), 'Todas')}${outside() ? sel('f-arq', 'Arquivo', Object.entries(ARQ), 'Dentro e fora') : ''}${sel('f-av', 'Avaliação', Object.entries(AV), 'Todas')}${sel('f-tipo', 'Formato', [['filme', 'Filmes'], ['serie', 'Séries']], 'Filmes e séries')}</div>
+  <div class="panel" id="panel"${S.open ? '' : ' hidden'}>${sel('f-g', 'Género', FX.g, 'Todos')}${outside() ? sel('f-arq', 'Arquivo', Object.entries(ARQ).reverse(), 'Dentro e fora') : ''}${PS[1] ? sel('f-qv', 'Quer ver', qvOpts(), 'Todos os filmes') : ''}${sel('f-c', 'País', FX.c, 'Todos')}${sel('f-dec', 'Década', FX.dec, 'Todas')}${sel('f-sg', 'Subgénero', FX.sg, 'Todos')}${sel('f-dur', 'Duração', Object.entries(DUR).map(([k, v]) => [k, v[0]]), 'Qualquer')}${sel('f-who', 'Realização', [['f', 'Com mulheres a realizar'], ['m', 'Sem mulheres a realizar']], 'Todas')}${sel('f-aw', 'Prémios', [['1', 'Só premiados']], 'Todos')}<label class="f">Marcas<select id="f-st" data-f="st">${stOpts(x.st)}</select></label>${sel('f-tag', 'Tag', allTags().map(([t, n]) => [t, `${t} (${n})`]), 'Todas')}${sel('f-av', 'Avaliação', Object.entries(AV), 'Todas')}${sel('f-tipo', 'Formato', [['filme', 'Filmes'], ['serie', 'Séries']], 'Filmes e séries')}</div>
   <div id="res"></div></div>`;
   drawRes();
 };
-const label = (k, v) => ({dur: () => DUR[v][0], st: () => stLabel(v), who: () => v === 'f' ? 'Com mulheres a realizar' : 'Sem mulheres a realizar', dec: () => 'Anos ' + v, arq: () => ARQ[v], av: () => AV[v], tag: () => '#' + v, aw: () => 'Premiados', tipo: () => v === 'serie' ? 'Séries' : 'Filmes', q: () => '“' + v + '”'}[k] || (() => v))();
+const label = (k, v) => ({dur: () => DUR[v][0], st: () => stLabel(v), qv: () => v === 'dois' ? 'Ambos querem ver' : `${PS[v === 'eu' ? 0 : 1]?.nome} quer ver`, who: () => v === 'f' ? 'Com mulheres a realizar' : 'Sem mulheres a realizar', dec: () => 'Anos ' + v, arq: () => ARQ[v], av: () => AV[v], tag: () => '#' + v, aw: () => 'Premiados', tipo: () => v === 'serie' ? 'Séries' : 'Filmes', q: () => '“' + v + '”'}[k] || (() => v))();
 const drawRes = keep => {
   if (!keep) shown = 60;
   if (!VW[S.view]) S.view = 'still';
@@ -140,9 +141,9 @@ const drawRes = keep => {
   const act = Object.entries(S.f).filter(([k, v]) => v), l = result.slice(0, shown);
   if (act.length && $('#hero')) $('#hero').hidden = true;
   $('#res').innerHTML = `<div class="row bar"><div class="row"><strong aria-live="polite">${films_(result.length)}</strong>${act.map(([k, v]) => `<button class="chip" data-a="unf" data-v="${k}" aria-label="Retirar ${esc(label(k, v))}">${esc(label(k, v))}</button>`).join('')}${act.length > 1 ? '<button class="link sm" data-a="clear">Limpar tudo</button>' : ''}</div>
-  <div class="row"><select id="sort" aria-label="Ordenar">${[['rand', 'Baralhados'], ['t', 'Título'], ['d', 'Realizador'], ['yd', 'Mais recentes'], ['y', 'Mais antigos'], ['m', 'Mais curtos'], ['av', 'Melhor avaliados'], ...(PS[1] ? [['dif', 'Maior desacordo']] : [])].map(([k, n]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="views" role="group" aria-label="Vista">${Object.entries(VW).map(([k, v]) => `<button data-a="view" data-v="${k}" aria-pressed="${S.view === k}" aria-label="${v[0]}" title="${v[0]}">${ic(k)}</button>`).join('')}</span></div></div>
+  <div class="row"><select id="sort" aria-label="Ordenar">${[['rand', 'Baralhados'], ['t', 'Título'], ['d', 'Realizador'], ['yd', 'Mais recentes'], ['y', 'Mais antigos'], ['m', 'Mais curtos'], ['av', 'Melhor avaliados']].map(([k, n]) => `<option value="${k}"${S.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="views" role="group" aria-label="Vista">${Object.entries(VW).map(([k, v]) => `<button data-a="view" data-v="${k}" aria-pressed="${S.view === k}" aria-label="${v[0]}" title="${v[0]}">${ic(k)}</button>`).join('')}</span></div></div>
   ${act.length && result.length ? `<div class="row" style="margin-bottom:16px"><button data-a="addall">Juntar a uma lista</button><button data-a="tagall">Pôr uma tag</button><button data-a="csv">Copiar tabela</button></div>` : ''}
-  ${!result.length ? `<p class="lead">${{dq: 'Ainda não há filmes que os dois queiram ver. O olhinho está na página de cada filme.', da: 'Ainda não há filmes avaliados pelos dois. As estrelas estão na página de cada filme.'}[act.length === 1 && S.f.st] || 'Nenhum filme corresponde a tudo isto. Experimente retirar um dos filtros.'}</p>` : `<div class="${VW[S.view][2]}" id="items">${l.map(f => VW[S.view][1](f)).join('')}</div>${S.view === 'list' ? '<div class="pv" id="pv"></div>' : ''}`}<div class="more"></div>`;
+  ${!result.length ? `<p class="lead">${act.length === 1 && S.f.qv ? 'Ainda não há filmes marcados. O botão “Quero ver” está na página de cada filme.' : 'Nenhum filme corresponde a tudo isto. Experimente retirar um dos filtros.'}</p>` : `<div class="${VW[S.view][2]}" id="items">${l.map(f => VW[S.view][1](f)).join('')}</div>${S.view === 'list' ? '<div class="pv" id="pv"></div>' : ''}`}<div class="more"></div>`;
   io?.disconnect();
   io = new IntersectionObserver(e => {
     if (!e[0].isIntersecting || shown >= result.length) return;
@@ -261,6 +262,17 @@ const vRetrato = () => {
 
 const vArquivo = () => { main.innerHTML = '<div id="hj"></div><div id="rt"></div>'; vHoje(); vRetrato(); };
 
+/* comparar: cada filme numa escala de 0 a 5, com um ponto por pessoa. A cor é da pessoa, seja quem for que esteja a ver */
+const vComparar = () => {
+  const P = porNome(), o = PS[1], cab = '<h1>Comparar pontuações</h1>';
+  const l = films.filter(f => dif(f) >= 0), T = (a, b) => a.t.localeCompare(b.t, 'pt'), med = p => l.reduce((a, f) => a + nota(p, f.k), 0) / l.length;
+  if (!o || !l.length) { main.innerHTML = `<div class="wrap">${cab}<p class="lead">${!ready ? 'A comparação aparece aqui assim que houver ligação.' : 'Ainda não há filmes avaliados pelos dois. Quando ambos derem estrelas ao mesmo filme, ele aparece aqui.'}</p>${o && ready ? `<p style="margin-top:20px"><button class="go" data-a="go" data-k="st" data-v="o:visto">Ver o que ${esc(o.nome)} já viu</button></p>` : ''}</div>`; return; }
+  l.sort({dif: (a, b) => dif(b) - dif(a) || T(a, b), igual: (a, b) => dif(a) - dif(b) || best(b) - best(a) || T(a, b), av: (a, b) => best(b) - best(a) || T(a, b)}[S.cs]);
+  main.innerHTML = `<div class="wrap">${cab}<div class="nums"><div><b>${l.length.toLocaleString('pt-PT')}</b>${l.length === 1 ? 'filme avaliado' : 'filmes avaliados'} pelos dois</div><div><b>${n1(l.reduce((a, f) => a + dif(f), 0) / l.length)}</b>de diferença, em média</div>${P.map((p, i) => `<div><b>${n1(med(p))}</b><i class="pt${i}"></i>média: ${esc(p.nome)}</div>`).join('')}</div>
+  <div class="row bar"><span></span><select id="csort" aria-label="Ordenar">${[['dif', 'Maior desacordo'], ['igual', 'Maior acordo'], ['av', 'Melhor avaliados']].map(([k, n]) => `<option value="${k}"${S.cs === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+  <div>${l.map(f => { const v = P.map(p => nota(p, f.k)), a = Math.min(...v), b = Math.max(...v); return `<a class="dr" href="#f-${esc(f.k)}"><span class="dt"><b>${esc(f.t)}</b><span class="mut">${esc(f.d.join(', '))}, ${f.ys || f.y || 's.d.'}</span></span><span class="es" aria-hidden="true"><i class="li" style="left:${a * 20}%;width:${(b - a) * 20}%"></i>${v.map((x, i) => `<i class="pt${i}${a === b ? ' j' : ''}" style="left:${x * 20}%"></i>`).join('')}</span><span class="dn">${P.map((p, i) => `<span>${esc(p.nome)} <b>${n1(v[i])}</b></span>`).join('')}</span></a>`; }).join('')}</div></div>`;
+};
+
 /* tags */
 const vTags = () => {
   const l = allTags(), m = Math.max(1, ...l.map(x => x[1])), own = Object.fromEntries(tags.map(t => [t.name, t.id]));
@@ -279,7 +291,7 @@ const view = () => location.hash.slice(1) || 'filmes';
 let last = '', pos = {};
 const render = () => {
   const v = view(), p = v.split('-')[0]; io?.disconnect(); dirty = false; $('.tip')?.remove();
-  if (v.startsWith('f-')) vFilm(v.slice(2)); else if (v.startsWith('l-')) vLista(v.slice(2)); else if (['arquivo', 'hoje', 'retrato'].includes(v)) vArquivo(); else if (v === 'listas') vListas(); else if (v === 'tags') vTags(); else vFilmes();
+  if (v.startsWith('f-')) vFilm(v.slice(2)); else if (v.startsWith('l-')) vLista(v.slice(2)); else if (['arquivo', 'hoje', 'retrato'].includes(v)) vArquivo(); else if (v === 'listas') vListas(); else if (v === 'tags') vTags(); else if (v === 'comparar') vComparar(); else vFilmes();
   $$('.top nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + ({f: 'filmes', l: 'listas', hoje: 'arquivo', retrato: 'arquivo'}[p] || p)));
 };
 addEventListener('scroll', () => { if (last === view()) pos[last] = [scrollY, shown]; }, {passive: true});
@@ -301,7 +313,7 @@ const refresh = () => {
     const dis = $('#main form button')?.disabled; if (dis === canWrite) return busy() ? dirty = true : render();
     set('#acts', vActs(by[k])); set('#cmp', vCmp(k)); set('#notes', vNotes(k)); set('#themes', vThemes(k)); set('#inl', vIn(k)); return;
   }
-  if (v === 'filmes') { if (S.f.st || S.f.av || ['av', 'dif'].includes(S.sort) || S.f.kw || S.f.tag || S.f.q) drawRes(true); return; }
+  if (v === 'filmes') { if (S.f.st || S.f.qv || S.f.av || S.sort === 'av' || S.f.kw || S.f.tag || S.f.q) drawRes(true); return; }
   if (['arquivo', 'hoje', 'retrato'].includes(v)) return;
   if (busy()) dirty = true; else render();
 };
@@ -336,12 +348,9 @@ const askNome = () => {
 };
 
 const go = (k, v) => { S.f = {...F0, ...(view() === 'arquivo' && outside() ? {arq: '1'} : {}), [k]: v}; navTop = true; if (view() === 'filmes') { render(); scrollTo(0, 0); } else location.hash = 'filmes'; };
-const qb = () => $$('.quick button').forEach(x => { const on = x.dataset.v === S.f[x.dataset.a]; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on); });
 const A = {
   home() { S.f = {...F0}; S.hero = true; pos = {}; navTop = true; if (view() === 'filmes') { render(); scrollTo(0, 0); navTop = false; } else location.hash = 'filmes'; },
   open(b) { S.open = !S.open; $('#panel').hidden = !S.open; b.setAttribute('aria-expanded', S.open); },
-  g(b) { S.f.g = S.f.g === b.dataset.v ? '' : b.dataset.v; qb(); drawRes(); },
-  arq(b) { S.f.arq = S.f.arq === b.dataset.v ? '' : b.dataset.v; qb(); const e = $('#f-arq'); if (e) e.value = S.f.arq; drawRes(); },
   unf(b) { S.f[b.dataset.v] = ''; vFilmes(); }, clear() { S.f = {...F0}; vFilmes(); },
   view(b) { S.view = b.dataset.v; drawRes(); },
   find() { S.hero = false; if (view() !== 'filmes') { navTop = true; location.hash = 'filmes'; } setTimeout(() => { const h = $('#hero'); if (h) h.hidden = true; scrollTo(0, 0); $('#q')?.focus(); }, 60); },
@@ -350,7 +359,6 @@ const A = {
   go(b) { go(b.dataset.k, b.dataset.v); },
   back() { history.length > 1 ? history.back() : location.hash = 'filmes'; },
   mk(b) { const k = view().slice(2), v = b.dataset.v, m = mark(k), d = v === 's' ? {s: m.s ? 0 : today(), ...(m.s ? {} : {w: 0})} : {[v]: m[v] ? 0 : 1}; setMark(k, d); },
-  st(b) { const v = b.dataset.v; S.f.st = S.f.st === v ? '' : v; S.sort = S.f.st === 'da' ? 'dif' : S.sort === 'dif' ? 'rand' : S.sort; $('#f-st').value = S.f.st; qb(); drawRes(); },
   nome() { askNome(); }, sou(b) { quiet(guardarNome(b.dataset.v)); },
   rate(b, e) { const k = view().slice(2), q = b.getBoundingClientRect(), r = +b.dataset.v - (e.detail && e.clientX < q.left + q.width / 2 ? .5 : 0); setMark(k, {r: mark(k).r === r ? 0 : r}); },
   tolist() { askList([view().slice(2)]); }, close() { dlg.close(); },
@@ -379,8 +387,9 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.f) { S.f[d.f] = t.value; qb(); drawRes(); }
+  if (d.f) { S.f[d.f] = t.value; drawRes(); }
   if (d.h) { S.h[d.h] = t.value; S.pick = []; vHoje(); $('#h-' + d.h).focus(); }
+  if (t.id === 'csort') { S.cs = t.value; vComparar(); $('#csort').focus(); }
   if (t.id === 'sort') { if (t.value === 'rand') { S.seed = Math.random() * 1e9 | 0; shuffle(); } S.sort = t.value; drawRes(); }
   if (t.id === 'seen') setMark(view().slice(2), {s: t.value || 1});
   if (d.l) quiet(upList(view().slice(2), {[d.l]: d.l === 'name' ? t.value.trim() || 'Sem nome' : t.value}));
@@ -442,7 +451,7 @@ const start = async d => {
   arch = films.filter(f => !f.x); raters = [...new Set(films.flatMap(f => Object.keys(f.ra || {})))]; me = window.arquivo.eu; juntarPessoas();
   shuffle();
   const az = l => l.sort((a, b) => a[0].localeCompare(b[0], 'pt'));
-  FX = {ac: az(facet(f => f.c, arch)), adec: count(dec, arch).sort((a, b) => b[0] - a[0]).map(([k, n]) => [k, `Anos ${k} (${n})`]), c: az(facet(f => f.c)), dec: count(dec).sort((a, b) => b[0] - a[0]).map(([k, n]) => [k, `Anos ${k} (${n})`]), sg: az(facet(f => f.sg)), hg: [...Object.keys(GI), ...az(count(f => f.sg).filter(x => x[1] > 5)).map(x => x[0])].map(x => [x, x])};
+  FX = {g: Object.keys(GI).map(g => [g, `${g} (${films.filter(f => f.g === g).length})`]), ac: az(facet(f => f.c, arch)), adec: count(dec, arch).sort((a, b) => b[0] - a[0]).map(([k, n]) => [k, `Anos ${k} (${n})`]), c: az(facet(f => f.c)), dec: count(dec).sort((a, b) => b[0] - a[0]).map(([k, n]) => [k, `Anos ${k} (${n})`]), sg: az(facet(f => f.sg)), hg: [...Object.keys(GI), ...az(count(f => f.sg).filter(x => x[1] > 5)).map(x => x[0])].map(x => [x, x])};
   if (!S.pick.length) draw();
   last = view(); render(); connect();
 };
