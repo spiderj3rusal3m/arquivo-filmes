@@ -1,7 +1,7 @@
 // Permite abrir o site sem internet. As imagens ficam guardadas depois de vistas.
 // Os ficheiros do site são guardados todos juntos, por versão, para nunca se misturarem ficheiros antigos e novos.
 // Em cada alteração, subir o número de SITE: o navegador descarrega tudo de novo e a página recarrega sozinha (ver entrada.js).
-const SITE = 'site-6', IMG = 'imagens-1', MAX = 600;
+const SITE = 'site-7', IMG = 'imagens-1', MAX = 600;
 const BASE = ['./', 'style.css', 'entrada.js', 'config.js', 'app.js', 'map.json', 'vendor/firebase.js', 'manifest.webmanifest', 'icones/filminhos-180.png', 'icones/filminhos-192.png', 'icones/filminhos-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SITE).then(c => c.addAll(BASE.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k !== SITE && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim())));
